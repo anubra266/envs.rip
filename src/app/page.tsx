@@ -216,7 +216,7 @@ export default function CreatePage() {
 
         <div className="space-y-2">
           <label className="text-xs text-zinc-500 font-medium uppercase tracking-wider">
-            Passphrase protection
+            Passphrase protection <span className="normal-case tracking-normal text-zinc-600">(optional)</span>
           </label>
           <div className="relative">
             <div className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500">
