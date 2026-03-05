@@ -8,7 +8,7 @@ const MAX_CIPHERTEXT_SIZE = 100 * 1024;
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { ciphertext, iv, expiresIn } = body;
+    const { ciphertext, iv, expiresIn, salt, hasPassphrase } = body;
 
     if (!ciphertext || typeof ciphertext !== "string") {
       return NextResponse.json(
@@ -38,11 +38,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (hasPassphrase && (!salt || typeof salt !== "string")) {
+      return NextResponse.json(
+        { error: "salt is required for passphrase-protected secrets" },
+        { status: 400 }
+      );
+    }
+
     const id = uuidv4();
     const value = JSON.stringify({
       ciphertext,
       iv,
       createdAt: Date.now(),
+      ...(hasPassphrase && { salt, hasPassphrase: true }),
     });
 
     await redis.set(`s:${id}`, value, { ex: expiresIn });

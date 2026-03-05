@@ -24,6 +24,7 @@ export async function GET(
     return NextResponse.json({
       ciphertext: data.ciphertext,
       iv: data.iv,
+      ...(data.hasPassphrase && { salt: data.salt, hasPassphrase: true }),
     });
   } catch {
     return NextResponse.json(

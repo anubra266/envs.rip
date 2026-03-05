@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { encrypt } from "@/lib/crypto";
+import { encrypt, encryptWithPassphrase } from "@/lib/crypto";
 import { CopyButton } from "@/components/CopyButton";
 import { ExpirySelector } from "@/components/ExpirySelector";
 
 export default function CreatePage() {
   const [content, setContent] = useState("");
   const [expiresIn, setExpiresIn] = useState(86400);
+  const [passphrase, setPassphrase] = useState("");
+  const [showPassphrase, setShowPassphrase] = useState(false);
   const [generatedUrl, setGeneratedUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -22,12 +24,26 @@ export default function CreatePage() {
     setError("");
 
     try {
-      const { ciphertext, iv, key } = await encrypt(content);
+      const usePassphrase = passphrase.length > 0;
+
+      const encrypted = usePassphrase
+        ? await encryptWithPassphrase(content, passphrase)
+        : await encrypt(content);
+
+      const body: Record<string, unknown> = {
+        ciphertext: encrypted.ciphertext,
+        iv: encrypted.iv,
+        expiresIn,
+      };
+      if (usePassphrase && "salt" in encrypted) {
+        body.salt = encrypted.salt;
+        body.hasPassphrase = true;
+      }
 
       const res = await fetch("/api/secret", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ciphertext, iv, expiresIn }),
+        body: JSON.stringify(body),
       });
 
       if (!res.ok) {
@@ -36,7 +52,7 @@ export default function CreatePage() {
       }
 
       const { id } = await res.json();
-      const url = `${window.location.origin}/s/${id}#${key}`;
+      const url = `${window.location.origin}/s/${id}#${encrypted.key}`;
       setGeneratedUrl(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
@@ -47,6 +63,7 @@ export default function CreatePage() {
 
   const handleReset = () => {
     setContent("");
+    setPassphrase("");
     setGeneratedUrl("");
     setError("");
   };
@@ -115,26 +132,48 @@ export default function CreatePage() {
           </button>
         </div>
 
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-zinc-900/50 border border-white/5 text-xs text-zinc-500">
-          <svg
-            className="w-4 h-4 text-zinc-600 shrink-0 mt-0.5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-            />
-          </svg>
-          <span>
-            The decryption key is embedded in the URL fragment (#) and never
-            sent to our servers. Only someone with this exact link can decrypt
-            the content.
-          </span>
-        </div>
+        {passphrase ? (
+          <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300/80">
+            <svg
+              className="w-4 h-4 text-amber-400 shrink-0 mt-0.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"
+              />
+            </svg>
+            <span>
+              This secret is <strong className="text-amber-200">passphrase-protected</strong>.
+              Share the passphrase separately — the recipient will need both the link and the passphrase to decrypt.
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2 p-3 rounded-lg bg-zinc-900/50 border border-white/5 text-xs text-zinc-500">
+            <svg
+              className="w-4 h-4 text-zinc-600 shrink-0 mt-0.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+              />
+            </svg>
+            <span>
+              The decryption key is embedded in the URL fragment (#) and never
+              sent to our servers. Only someone with this exact link can decrypt
+              the content.
+            </span>
+          </div>
+        )}
       </div>
     );
   }
@@ -173,6 +212,57 @@ export default function CreatePage() {
             Expires after
           </label>
           <ExpirySelector value={expiresIn} onChange={setExpiresIn} />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-xs text-zinc-500 font-medium uppercase tracking-wider">
+            Passphrase protection
+          </label>
+          <div className="relative">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500">
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"
+                />
+              </svg>
+            </div>
+            <input
+              type={showPassphrase ? "text" : "password"}
+              value={passphrase}
+              onChange={(e) => setPassphrase(e.target.value)}
+              placeholder="Optional — recipients will need this to decrypt"
+              className="w-full bg-zinc-900 border border-white/10 rounded-lg pl-10 pr-10 py-2.5 text-sm text-zinc-200 placeholder:text-zinc-600 font-[family-name:var(--font-geist-mono)] focus:border-white/20 transition-colors"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassphrase(!showPassphrase)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
+            >
+              {showPassphrase ? (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.878 9.878L3 3m6.878 6.878L21 21" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              )}
+            </button>
+          </div>
+          {passphrase && (
+            <p className="text-xs text-zinc-600">
+              Share this passphrase separately — the recipient will need it in addition to the link.
+            </p>
+          )}
         </div>
 
         {error && (
