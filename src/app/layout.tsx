@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
+import Image from "next/image";
 import Link from "next/link";
 import "./globals.css";
 
@@ -18,7 +20,7 @@ export const metadata: Metadata = {
   description:
     "Share environment variables securely. Zero-knowledge encryption. One-time links that self-destruct after viewing.",
   icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>",
+    icon: "/logo.svg",
   },
 };
 
@@ -36,6 +38,7 @@ export default function RootLayout({
           <header className="border-b border-white/5">
             <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
               <Link href="/" className="flex items-center gap-2">
+                <Image src="/logo.svg" alt="envs.rip" width={28} height={28} />
                 <span className="text-xl font-bold tracking-tight text-white font-[family-name:var(--font-geist-sans)]">
                   envs<span className="text-red-500">.rip</span>
                 </span>
@@ -61,6 +64,7 @@ export default function RootLayout({
             </div>
           </footer>
         </div>
+        <Analytics />
       </body>
     </html>
   );
